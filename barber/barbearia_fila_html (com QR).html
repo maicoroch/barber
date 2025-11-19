@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GILVAN BARBER</title>
+
+    <!-- QRCode Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: hsl(329, 43%, 49%);
+            margin: 0;
+            padding: 20px;
+        }
+        h2 { margin-top: 0; }
+        .container {
+            background: #fff;
+            padding: 20px;
+            max-width: 500px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            border: 1px solid #bbb;
+        }
+        img{
+
+            padding: 20px;
+            border-radius: 40px;
+        }
+        .img-hover {
+  width: 200px;
+  transition: 0.3s; /* animação suave */
+}
+
+
+        button {
+            width: 48%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #0066ff;
+            color: #fff;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        .red { background: #d9534f; }
+        .green { background: #28a745; }
+        #painel {
+            font-size: 26px;
+            font-weight: bold;
+            background: #fff;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+        #fullscreenBtn {
+            margin-top: 10px;
+            padding: 10px;
+            width: 200px;
+        }
+        #qrcode {
+            margin-top: 15px;
+            text-align: center;
+        }
+        canvas { margin-top: 10px; }
+    </style>
+</head>
+<body>
+<img src="assets/img/gilvan.png" alt="">
+<h2>Gilvan Barber</h2>
+<div class="container">
+    <h3>Solicitar Senha</h3>
+    <label>Nome</label>
+    <input type="text" id="nome" placeholder="Digite seu nome" />
+
+    <label>Serviço</label>
+    <select id="servico">
+        <option>Corte simples</option>
+        <option>Barba</option>
+        <option>Corte + Barba</option>
+    </select>
+
+    <button onclick="gerarSenha()">Gerar Senha + QR</button>
+    <button class="red" onclick="limparCampos()">Limpar</button>
+
+    <p id="saida"></p>
+
+    <div id="qrcode"></div>
+
+    <button class="green" onclick="imprimirSenha()">Imprimir Senha</button>
+</div>
+
+<h3>Painel de Fila</h3>
+<div id="painel">Nenhuma senha chamada ainda.</div>
+<br>
+<button onclick="chamarProximo()">Chamar próximo</button>
+<button class="red" onclick="zerarFila()">Zerar fila</button>
+<br><br>
+<button id="fullscreenBtn" onclick="abrirTelaCheia()">Tela cheia</button>
+
+<audio id="somChamada" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+<script>
+let fila = JSON.parse(localStorage.getItem('filaBarbearia') || '[]');
+let atual = Number(localStorage.getItem('filaAtual') || 0);
+let qrcode;
+
+window.onload = () => {
+    qrcode = new QRious({
+        element: document.createElement('canvas'),
+        size: 200,
+        value: ''
+    });
+};
+
+function salvarDados() {
+    localStorage.setItem('filaBarbearia', JSON.stringify(fila));
+    localStorage.setItem('filaAtual', atual);
+}
+
+function gerarSenha() {
+    const nome = document.getElementById("nome").value;
+    const servico = document.getElementById("servico").value;
+
+    if (!nome) {
+        alert("Digite o nome!");
+        return;
+    }
+
+    const senha = fila.length + 1;
+    const dados = { senha, nome, servico };
+
+    fila.push(dados);
+    salvarDados();
+
+    document.getElementById("saida").innerHTML =
+        `Senha: <b>${senha}</b><br>Nome: ${nome}<br>Serviço: ${servico}`;
+
+    qrcode.set({ value: `SENHA ${senha} - ${nome} - ${servico}` });
+
+    const container = document.getElementById("qrcode");
+    container.innerHTML = '';
+    container.appendChild(qrcode.element);
+}
+
+function limparCampos() {
+    document.getElementById("nome").value = "";
+    document.getElementById("servico").selectedIndex = 0;
+    document.getElementById("saida").innerHTML = "";
+    document.getElementById("qrcode").innerHTML = "";
+}
+
+function chamarProximo() {
+    if (atual >= fila.length) {
+        document.getElementById("painel").innerHTML = "Nenhuma pessoa na fila.";
+        return;
+    }
+
+    const pessoa = fila[atual];
+
+    document.getElementById("painel").innerHTML =
+        `Chamando senha: <b>${pessoa.senha}</b><br>${pessoa.nome} — ${pessoa.servico}`;
+
+    document.getElementById("somChamada").play();
+
+    atual++;
+    salvarDados();
+}
+
+function zerarFila() {
+    fila = [];
+    atual = 0;
+    salvarDados();
+    document.getElementById("painel").innerHTML = "Fila zerada.";
+}
+
+function imprimirSenha() {
+    if (!document.getElementById('saida').innerHTML) {
+        alert("Gere uma senha antes de imprimir!");
+        return;
+    }
+
+    const janela = window.open('', '', 'width=400,height=600');
+    const qrData = qrcode.toDataURL();
+
+    janela.document.write(`
+        <html>
+        <head>
+            <title>Impressão de Senha</title>
+            <style>
+                body { font-family: Arial; text-align: center; padding: 20px; }
+                h2 { margin-bottom: 10px; }
+                img { margin-top: 15px; }
+            </style>
+        </head>
+        <body>
+            <h2>Senha da Barbearia</h2>
+            ${document.getElementById('saida').innerHTML}
+            <br>
+            <img src="${qrData}" width="220" height="220" />
+            <p>Apresente este QR Code no atendimento</p>
+        </body>
+        </html>
+    `);
+
+    janela.document.close();
+    janela.print();
+}
+function abrirTelaCheia() {
+    const elem = document.documentElement;
+    if (elem.requestFullscreen) elem.requestFullscreen();
+}
+</script>
+
+</body>
+</html>
